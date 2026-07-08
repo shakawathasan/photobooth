@@ -112,83 +112,94 @@ function extractRoomCode(raw) {
 }
 
 async function enterRoom(mode) {
-  lobbyError.setAttribute('aria-hidden', 'true');
-  const name = nameInput.value.trim() || `Guest ${Math.floor(Math.random() * 900 + 100)}`;
-
-  let stream;
   try {
-    // Add timeout to camera request (10 seconds)
-    const timeoutPromise = new Promise((_, reject) => 
-      setTimeout(() => reject(new Error('Camera permission timeout')), 10000)
-    );
-    const mediaPromise = navigator.mediaDevices.getUserMedia({
-      video: { width: { ideal: 960 }, height: { ideal: 720 }, facingMode: 'user' },
-      audio: true,
-    });
-    stream = await Promise.race([mediaPromise, timeoutPromise]);
-  } catch (e) {
-    showLobbyError('Camera & mic access is required to join the booth. Please check your device.');
-    console.error('Media error:', e);
-    return;
-  }
-  state.localStream = stream;
+    lobbyError.setAttribute('aria-hidden', 'true');
+    const name = nameInput.value.trim() || `Guest ${Math.floor(Math.random() * 900 + 100)}`;
 
-  signaling = new Signaling();
-  bindSignalingEvents();
-
-  // Wait for socket to connect
-  await new Promise((resolve, reject) => {
-    if (signaling.socket.connected) {
-      resolve();
-    } else {
-      signaling.socket.once('connect', resolve);
-      setTimeout(() => reject(new Error('Socket connection timeout')), 5000);
+    let stream;
+    try {
+      // Add timeout to camera request (10 seconds)
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('Camera permission timeout')), 10000)
+      );
+      const mediaPromise = navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 960 }, height: { ideal: 720 }, facingMode: 'user' },
+        audio: true,
+      });
+      stream = await Promise.race([mediaPromise, timeoutPromise]);
+    } catch (e) {
+      console.error('Media error:', e);
+      showLobbyError('Camera & mic access is required to join the booth. Please check your device.');
+      return;
     }
-  });
+    state.localStream = stream;
 
-  let res;
-  if (mode === 'create') {
-    res = await signaling.createRoom(name);
-  } else {
-    const code = extractRoomCode(joinCodeInput.value);
-    if (!code) { showLobbyError('Enter a room code or paste an invite link.'); return; }
-    res = await signaling.joinRoom(code, name);
+    signaling = new Signaling();
+    bindSignalingEvents();
+
+    // Wait for socket to connect
+    await new Promise((resolve, reject) => {
+      if (signaling.socket.connected) {
+        resolve();
+      } else {
+        signaling.socket.once('connect', resolve);
+        setTimeout(() => reject(new Error('Socket connection timeout')), 5000);
+      }
+    });
+
+    let res;
+    if (mode === 'create') {
+      res = await signaling.createRoom(name);
+    } else {
+      const code = extractRoomCode(joinCodeInput.value);
+      if (!code) { showLobbyError('Enter a room code or paste an invite link.'); return; }
+      res = await signaling.joinRoom(code, name);
+    }
+
+    if (!res.ok) { 
+      showLobbyError(res.error || 'Could not join that room.'); 
+      console.error('Room creation error:', res);
+      return; 
+    }
+
+    state.roomId = res.room.id;
+    state.myId = signaling.id;
+    state.isHost = res.room.hostId === state.myId;
+    state.filterIndex = res.room.filterIndex;
+    state.layout = res.room.layout;
+    state.timerSeconds = res.room.timerSeconds;
+    state.shotIndex = res.room.shotIndex;
+
+    res.room.participants.forEach(p => participants.set(p.socketId, { name: p.name, ready: p.ready, camOn: p.camOn, micOn: p.micOn }));
+
+    setupRoomUI();
+
+    peers = new PeerManager(state.localStream, signaling, {
+      onTrack: (socketId, remoteStream) => {
+        const name = participants.get(socketId)?.name || 'Guest';
+        grid.addRemoteTile(socketId, name, remoteStream);
+        attachSpeakingDetector(socketId, remoteStream);
+      },
+      onState: (socketId, connState) => grid.setConnectionState(socketId, connState),
+      onClose: (socketId) => grid.removeTile(socketId),
+    });
+
+    if (mode === 'join' && res.existingPeerIds) {
+      res.existingPeerIds.forEach(id => peers.offerTo(id));
+    }
+
+    console.log('Hiding lobby, showing room view');
+    lobby.setAttribute('aria-hidden', 'true');
+    roomView.setAttribute('aria-hidden', 'false');
+    state.phase = 'room-idle';
+
+    audio.startAmbience();
+    startLocalHandTracking();
+    console.log('Room setup complete');
+  } catch (err) {
+    console.error('Fatal error in enterRoom:', err);
+    showLobbyError('An error occurred: ' + err.message);
   }
-
-  if (!res.ok) { showLobbyError(res.error || 'Could not join that room.'); return; }
-
-  state.roomId = res.room.id;
-  state.myId = signaling.id;
-  state.isHost = res.room.hostId === state.myId;
-  state.filterIndex = res.room.filterIndex;
-  state.layout = res.room.layout;
-  state.timerSeconds = res.room.timerSeconds;
-  state.shotIndex = res.room.shotIndex;
-
-  res.room.participants.forEach(p => participants.set(p.socketId, { name: p.name, ready: p.ready, camOn: p.camOn, micOn: p.micOn }));
-
-  setupRoomUI();
-
-  peers = new PeerManager(state.localStream, signaling, {
-    onTrack: (socketId, remoteStream) => {
-      const name = participants.get(socketId)?.name || 'Guest';
-      grid.addRemoteTile(socketId, name, remoteStream);
-      attachSpeakingDetector(socketId, remoteStream);
-    },
-    onState: (socketId, connState) => grid.setConnectionState(socketId, connState),
-    onClose: (socketId) => grid.removeTile(socketId),
-  });
-
-  if (mode === 'join' && res.existingPeerIds) {
-    res.existingPeerIds.forEach(id => peers.offerTo(id));
-  }
-
-  lobby.setAttribute('aria-hidden', 'true');
-  roomView.setAttribute('aria-hidden', 'false');
-  state.phase = 'room-idle';
-
-  audio.startAmbience();
-  startLocalHandTracking();
 }
 
 function showLobbyError(msg) {
