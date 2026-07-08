@@ -157,13 +157,14 @@
 
 <canvas id="captureBuffer" style="display:none"></canvas>
 
-<!-- Socket.IO client served by the signaling server -->
+<!-- Socket.IO client served by the signaling server (must load BEFORE module scripts) -->
 <script src="/socket.io/socket.io.js"></script>
 <!-- MediaPipe Hands -->
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script async src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
 <!-- QR code generator -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode.js/1.5.3/qrcode.min.js"></script>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/qrcode.js/1.5.3/qrcode.min.js"></script>
 
+<!-- Main application (loads after Socket.IO) -->
 <script type="module" src="./js/app.js"></script>
 </body>
 </html>

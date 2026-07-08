@@ -1,9 +1,30 @@
-// Wraps the Socket.IO client (loaded globally via CDN script tag as `io`)
+// Wraps the Socket.IO client (loaded globally via script tag as `io`)
 // with a small typed-ish API the rest of the app can call without knowing
 // about socket event names directly.
 
+export function waitForIO(timeout = 5000) {
+  return new Promise((resolve, reject) => {
+    let elapsed = 0;
+    const interval = setInterval(() => {
+      // eslint-disable-next-line no-undef
+      if (typeof io !== 'undefined') {
+        clearInterval(interval);
+        resolve();
+      } else if (elapsed >= timeout) {
+        clearInterval(interval);
+        reject(new Error('Socket.IO failed to load'));
+      }
+      elapsed += 100;
+    }, 100);
+  });
+}
+
 export class Signaling {
   constructor() {
+    // eslint-disable-next-line no-undef
+    if (typeof io === 'undefined') {
+      throw new Error('Socket.IO library not loaded. Make sure /socket.io/socket.io.js is accessible.');
+    }
     // eslint-disable-next-line no-undef
     this.socket = io({ transports: ['websocket', 'polling'] });
     this._handlers = {};

@@ -3,7 +3,7 @@ import { HandTracker } from './hands.js';
 import { audio } from './audio.js';
 import { renderFilteredFrame } from './fx.js';
 import { GridManager } from './grid.js';
-import { Signaling } from './signaling.js';
+import { Signaling, waitForIO } from './signaling.js';
 import { PeerManager } from './webrtc.js';
 import { buildCollage, renderStrip, downloadCanvas } from './strip.js';
 
@@ -153,6 +153,15 @@ async function enterRoom(mode) {
     }
     
     state.localStream = stream;
+
+    // Wait for Socket.IO to load
+    try {
+      await waitForIO();
+    } catch (e) {
+      console.error('Socket.IO load error:', e);
+      showLobbyError('Could not connect to server. Make sure the server is running.');
+      return;
+    }
 
     signaling = new Signaling();
     bindSignalingEvents();
