@@ -117,18 +117,34 @@ async function enterRoom(mode) {
 
   let stream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
+    // Add timeout to camera request (10 seconds)
+    const timeoutPromise = new Promise((_, reject) => 
+      setTimeout(() => reject(new Error('Camera permission timeout')), 10000)
+    );
+    const mediaPromise = navigator.mediaDevices.getUserMedia({
       video: { width: { ideal: 960 }, height: { ideal: 720 }, facingMode: 'user' },
       audio: true,
     });
+    stream = await Promise.race([mediaPromise, timeoutPromise]);
   } catch (e) {
-    showLobbyError('Camera & mic access is required to join the booth.');
+    showLobbyError('Camera & mic access is required to join the booth. Please check your device.');
+    console.error('Media error:', e);
     return;
   }
   state.localStream = stream;
 
   signaling = new Signaling();
   bindSignalingEvents();
+
+  // Wait for socket to connect
+  await new Promise((resolve, reject) => {
+    if (signaling.socket.connected) {
+      resolve();
+    } else {
+      signaling.socket.once('connect', resolve);
+      setTimeout(() => reject(new Error('Socket connection timeout')), 5000);
+    }
+  });
 
   let res;
   if (mode === 'create') {
