@@ -117,21 +117,41 @@ async function enterRoom(mode) {
     const name = nameInput.value.trim() || `Guest ${Math.floor(Math.random() * 900 + 100)}`;
 
     let stream;
-    try {
-      // Add timeout to camera request (10 seconds)
-      const timeoutPromise = new Promise((_, reject) => 
-        setTimeout(() => reject(new Error('Camera permission timeout')), 10000)
-      );
-      const mediaPromise = navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 960 }, height: { ideal: 720 }, facingMode: 'user' },
-        audio: true,
-      });
-      stream = await Promise.race([mediaPromise, timeoutPromise]);
-    } catch (e) {
-      console.error('Media error:', e);
-      showLobbyError('Camera & mic access is required to join the booth. Please check your device.');
-      return;
+    const isDemoMode = new URLSearchParams(location.search).has('demo');
+    
+    if (!isDemoMode) {
+      try {
+        // Add timeout to camera request (10 seconds)
+        const timeoutPromise = new Promise((_, reject) => 
+          setTimeout(() => reject(new Error('Camera permission timeout')), 10000)
+        );
+        const mediaPromise = navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 960 }, height: { ideal: 720 }, facingMode: 'user' },
+          audio: true,
+        });
+        stream = await Promise.race([mediaPromise, timeoutPromise]);
+      } catch (e) {
+        console.error('Media error:', e);
+        showLobbyError('Camera & mic access is required to join the booth. Please check your device. (Or use ?demo for testing)');
+        return;
+      }
+    } else {
+      // Demo mode: create a blank canvas stream
+      const canvas = document.createElement('canvas');
+      canvas.width = 960;
+      canvas.height = 720;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#1a1a1a';
+      ctx.fillRect(0, 0, 960, 720);
+      ctx.fillStyle = '#fff';
+      ctx.font = '20px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText('📷 Demo Mode (No Camera)', 480, 360);
+      
+      const videoStream = canvas.captureStream(30);
+      stream = videoStream;
     }
+    
     state.localStream = stream;
 
     signaling = new Signaling();
