@@ -1,0 +1,17 @@
+{
+  "name": "lumiere-booth",
+  "version": "1.0.0",
+  "description": "Vintage photo booth for people in different rooms",
+  "main": "js/server.js",
+  "scripts": {
+    "start": "node js/server.js",
+    "dev": "node js/server.js"
+  },
+  "keywords": ["photo-booth", "webrtc", "multiplayer"],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.18.2",
+    "socket.io": "^4.7.2"
+  }
+}

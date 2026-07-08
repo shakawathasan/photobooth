@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Lumière Booth — Together</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=Work+Sans:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ===================== LOBBY ===================== -->
+  <section id="lobby">
+    <div class="lobby-card">
+      <h1 class="brand-title">Lumière Booth</h1>
+      <p class="lobby-tag">A vintage photo booth for people in different rooms.</p>
+
+      <label class="field">
+        <span>Your name</span>
+        <input id="nameInput" type="text" maxlength="24" placeholder="e.g. Priya" />
+      </label>
+
+      <div id="lobbyCreate" class="lobby-block">
+        <button id="createRoomBtn" class="btn-primary">Create a Room</button>
+      </div>
+
+      <div class="lobby-divider"><span>or</span></div>
+
+      <div id="lobbyJoin" class="lobby-block">
+        <label class="field">
+          <span>Room code or link</span>
+          <input id="joinCodeInput" type="text" placeholder="e.g. K7QX9 or a pasted link" />
+        </label>
+        <button id="joinRoomBtn" class="btn-secondary full">Join Room</button>
+      </div>
+
+      <p id="lobbyError" class="lobby-error" aria-hidden="true"></p>
+    </div>
+  </section>
+
+  <!-- ===================== ROOM ===================== -->
+  <section id="roomView" aria-hidden="true">
+
+    <header id="roomHeader">
+      <div class="room-id-badge">
+        <span class="eyebrow">Room</span>
+        <span id="roomCodeText">------</span>
+        <button id="copyLinkBtn" title="Copy invite link">🔗 Copy Link</button>
+        <button id="qrBtn" title="Show QR code">▦ QR</button>
+      </div>
+      <div class="room-header-right">
+        <span id="participantCount" class="eyebrow">1 / 8</span>
+        <button id="micToggle" class="icon-btn">🎤</button>
+        <button id="camToggle" class="icon-btn">📷</button>
+        <button id="soundToggle" class="icon-btn">🔊</button>
+        <button id="leaveBtn" class="icon-btn danger">Leave</button>
+      </div>
+    </header>
+
+    <div id="stage">
+      <div id="videoGrid" class="video-grid grid-1"></div>
+
+      <div id="lightLeaks" aria-hidden="true">
+        <div class="leak leak-a"></div><div class="leak leak-b"></div><div class="bokeh"></div>
+      </div>
+      <div id="vignette" aria-hidden="true"></div>
+
+      <!-- idle hint before booth activates -->
+      <div id="roomIdleHint" class="panel-fade">
+        <p>Raise both hands ✋✋ when you're ready. The booth wakes once everyone is.</p>
+        <div id="readySummary" class="idle-status">0 of 1 ready</div>
+      </div>
+
+      <!-- countdown -->
+      <div id="countdownLayer" aria-hidden="true">
+        <div class="countdown-frame-hint" id="shotProgress"></div>
+        <div id="countdownNumber">5</div>
+        <div id="focusReticle" class="focus-reticle"></div>
+      </div>
+
+      <div id="flash" aria-hidden="true"></div>
+    </div>
+
+    <!-- host control dock -->
+    <section id="hostPanel" class="glass-panel" aria-hidden="true">
+      <div class="panel-heading"><span class="panel-eyebrow">Film (synced for everyone)</span></div>
+      <div id="filterStrip" class="filter-strip"></div>
+
+      <div class="panel-heading panel-heading-secondary"><span class="panel-eyebrow">Strip length</span></div>
+      <div id="layoutChoices" class="chip-row">
+        <button class="chip" data-layout="2">2 Photos</button>
+        <button class="chip" data-layout="3">3 Photos</button>
+        <button class="chip active" data-layout="4">4 · Classic</button>
+      </div>
+
+      <div class="panel-heading panel-heading-secondary"><span class="panel-eyebrow">Timer</span></div>
+      <div id="timerChoices" class="chip-row">
+        <button class="chip" data-timer="5">5s</button>
+        <button class="chip active" data-timer="7">7s</button>
+        <button class="chip" data-timer="10">10s</button>
+      </div>
+
+      <button id="startCaptureBtn" class="btn-primary" disabled>Waiting for everyone to be ready…</button>
+
+      <div class="panel-heading panel-heading-secondary"><span class="panel-eyebrow">Host controls</span></div>
+      <div class="chip-row">
+        <button class="chip" id="lockRoomBtn">🔒 Lock Room</button>
+        <button class="chip" id="endSessionBtn">⏹ End Session</button>
+      </div>
+      <div id="participantAdmin" class="participant-admin"></div>
+    </section>
+
+    <!-- non-host waiting note -->
+    <div id="guestNote" class="panel-fade" aria-hidden="true">
+      <p>The host picks the film and starts the countdown — get ready!</p>
+    </div>
+
+    <!-- printer -->
+    <div id="printerDock" aria-hidden="true">
+      <div class="printer-body"><div class="printer-slot"></div></div>
+      <div id="stripWrap"><canvas id="stripCanvas"></canvas></div>
+    </div>
+
+    <!-- gallery / result -->
+    <section id="resultActions" class="glass-panel" aria-hidden="true">
+      <label class="caption-field">
+        <span>Caption (optional)</span>
+        <input id="captionInput" type="text" maxlength="40" placeholder="Say something nice…" />
+      </label>
+      <div class="action-grid">
+        <button id="downloadBtn" class="btn-secondary">Download PNG</button>
+        <button id="downloadHiResBtn" class="btn-secondary">Download HD</button>
+        <button id="printBtn" class="btn-secondary">Print</button>
+        <button id="shareBtn" class="btn-secondary">Share</button>
+      </div>
+      <button id="anotherBtn" class="btn-primary">Take Another Strip</button>
+    </section>
+  </section>
+
+  <!-- QR modal -->
+  <div id="qrModal" aria-hidden="true">
+    <div class="qr-card">
+      <div id="qrCanvasWrap"></div>
+      <p id="qrLinkText"></p>
+      <button id="qrCloseBtn" class="btn-secondary">Close</button>
+    </div>
+  </div>
+
+  <!-- toast for removed / session-ended / errors -->
+  <div id="toast" aria-hidden="true"></div>
+
+</div>
+
+<canvas id="captureBuffer" style="display:none"></canvas>
+
+<!-- Socket.IO client served by the signaling server -->
+<script src="/socket.io/socket.io.js"></script>
+<!-- MediaPipe Hands -->
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<!-- QR code generator -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode.js/1.5.3/qrcode.min.js"></script>
+
+<script type="module" src="./js/app.js"></script>
+</body>
+</html>
